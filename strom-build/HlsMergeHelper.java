@@ -60,7 +60,8 @@ final class HlsMergeHelper {
         if (maxDurationMillis > 0 && maxDurationMillis < 350L * 60L * 1000L) {
             args.add("-t"); args.add(String.format(java.util.Locale.ROOT, "%.3f", maxDurationMillis / 1000.0));
         }
-        args.add("-i"); args.add(masterUrl);
+        String inputUrl = normalizeUrl(masterUrl);
+        args.add("-i"); args.add(inputUrl);
         args.add("-map"); args.add("0:v:0?");
         args.add("-map"); args.add("0:a:0?");
         args.add("-c"); args.add("copy");
@@ -113,6 +114,15 @@ final class HlsMergeHelper {
         if (!requestContext.cookie.isEmpty()) h.append("Cookie: ").append(requestContext.cookie).append("\r\n");
         if (!requestContext.origin.isEmpty()) h.append("Origin: ").append(requestContext.origin).append("\r\n");
         return h.toString();
+    }
+
+    private static String normalizeUrl(String url) throws IOException {
+        if (url == null) throw new IOException("HLS-adressen mangler.");
+        String value = url.trim();
+        if (value.startsWith("https://") || value.startsWith("http://")) return value;
+        if (value.startsWith("//")) return "https:" + value;
+        if (value.matches("^[A-Za-z0-9.-]+\\.[A-Za-z]{2,}(/.*)?$")) return "https://" + value;
+        throw new IOException("Ugyldig HLS-adresse: " + value);
     }
 
     private static String summarize(String logs) {
