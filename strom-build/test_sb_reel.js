@@ -17,7 +17,11 @@ function parseAttrs(s) {
 }
 
 async function main() {
-  const browser = await chromium.launch({headless:true});
+  const candidates = ['/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium','/usr/bin/chromium-browser'];
+  const executablePath = candidates.find(p => fs.existsSync(p));
+  if (!executablePath) throw new Error('No system Chrome/Chromium found');
+  console.log('CHROME_BIN', executablePath);
+  const browser = await chromium.launch({headless:true, executablePath, args:['--no-sandbox','--disable-dev-shm-usage']});
   const context = await browser.newContext({
     userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-F971B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36'
   });
