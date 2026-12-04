@@ -33,6 +33,7 @@ jobs:
           python3 strom-build/patch_v113.py work/project
           python3 strom-build/patch_v114.py work/project
           python3 strom-build/patch_v115.py work/project
+          python3 strom-build/patch_v116.py work/project
           python3 strom-build/patch_android_test.py work/project
           mkdir -p work/project/app/src/androidTest/java/no/haavald/streamsaver
           cp strom-build/FfmpegHttpsInstrumentedTest.java work/project/app/src/androidTest/java/no/haavald/streamsaver/
