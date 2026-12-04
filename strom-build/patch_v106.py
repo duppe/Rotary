@@ -86,7 +86,17 @@ replacement="""        StreamDownloader d = downloader;
         HlsMergeHelper m = hlsMergeHelper;
         if (m != null) m.cancel();"""
 s=s.replace(needle,replacement,1)
-s=s.replace(needle,replacement,1)
+destroy_old="""            StreamDownloader d = downloader;
+            if (d != null) d.stop(discardRequested);
+        }
+        if (wakeLock != null"""
+destroy_new="""            StreamDownloader d = downloader;
+            if (d != null) d.stop(discardRequested);
+            HlsMergeHelper merge = hlsMergeHelper;
+            if (merge != null) merge.cancel();
+        }
+        if (wakeLock != null"""
+s=s.replace(destroy_old,destroy_new)
 p.write_text(s)
 
 # copy helper
