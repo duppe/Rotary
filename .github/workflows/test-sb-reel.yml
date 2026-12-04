@@ -1,0 +1,22 @@
+name: Test SB reel integration
+on:
+  push:
+    branches:
+      - chatgpt-stromlagrer-build
+jobs:
+  sbtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Playwright
+        run: |
+          npm init -y
+          npm install playwright@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Test exact SB reel
+        run: node strom-build/test_sb_reel.js
