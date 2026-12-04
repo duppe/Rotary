@@ -93,11 +93,6 @@ p.write_text(s)
 helper=(Path(__file__).parent/'HlsMergeHelper.java').read_text()
 (root/'app/src/main/java/no/haavald/streamsaver/HlsMergeHelper.java').write_text(helper)
 
-# tests
-p=root/'tests/CoreTests.java'
-s=p.read_text().replace('expectFailure(first, "/master.m3u8", "separat lydspor");','expectFailure(first, "/master.m3u8", "separat lyd og bilde");')
-p.write_text(s)
-
 assert "Åpne nettside og velg strøm" in (root/'app/src/main/java/no/haavald/streamsaver/MainActivity.java').read_text()
 assert "HlsMergeHelper" in (root/'app/src/main/java/no/haavald/streamsaver/DownloadService.java').read_text()
 assert "ffmpeg-kit-full:8.1.9" in (root/'app/build.gradle').read_text()
