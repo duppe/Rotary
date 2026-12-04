@@ -208,7 +208,11 @@ final class HlsMergeHelper {
     private String buildHeaders() {
         StringBuilder h = new StringBuilder();
         if (!requestContext.referer.isEmpty()) h.append("Referer: ").append(requestContext.referer).append("\r\n");
-        if (!requestContext.cookie.isEmpty()) h.append("Cookie: ").append(requestContext.cookie).append("\r\n");
+        // FFmpeg rejects excessively long HTTP headers. Public CDNs such as LWCDN
+        // normally do not require the page's advertising cookies, so omit an
+        // abnormally large cookie string rather than sending a broken/truncated one.
+        if (!requestContext.cookie.isEmpty() && requestContext.cookie.length() <= 4096)
+            h.append("Cookie: ").append(requestContext.cookie).append("\r\n");
         if (!requestContext.origin.isEmpty()) h.append("Origin: ").append(requestContext.origin).append("\r\n");
         return h.toString();
     }
