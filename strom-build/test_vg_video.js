@@ -71,6 +71,26 @@ async function main() {
   }
   if(!chosen) throw new Error('No usable media URL found');
   console.log('CHOSEN',chosen.url,'HLS',chosen.isHls);
+  try {
+    const appCtx = await require('playwright').request.newContext({
+      userAgent:'StreamSaver/1.0 (Android)',
+      extraHTTPHeaders:{'Accept':'*/*'}
+    });
+    const ar = await appCtx.get(chosen.url);
+    const ab = await ar.body();
+    console.log('APP_HEADER_PROBE', ar.status(), ar.headers()['content-type']||'', 'LEN', ab.length, 'HEAD', ab.toString('utf8').slice(0,50).replace(/\n/g,' '));
+    await appCtx.dispose();
+  } catch(e) { console.log('APP_HEADER_PROBE_ERR', String(e)); }
+  try {
+    const chromeCtx = await require('playwright').request.newContext({
+      userAgent: await page.evaluate(()=>navigator.userAgent),
+      extraHTTPHeaders:{'Referer':target,'Accept':'*/*'}
+    });
+    const cr = await chromeCtx.get(chosen.url);
+    const cb = await cr.body();
+    console.log('CHROME_HEADER_PROBE', cr.status(), cr.headers()['content-type']||'', 'LEN', cb.length, 'HEAD', cb.toString('utf8').slice(0,50).replace(/\n/g,' '));
+    await chromeCtx.dispose();
+  } catch(e) { console.log('CHROME_HEADER_PROBE_ERR', String(e)); }
 
   const out=chosen.isHls?'/tmp/vg-test.mkv':'/tmp/vg-test.mp4';
   const ua=await page.evaluate(()=>navigator.userAgent);
