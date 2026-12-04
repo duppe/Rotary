@@ -119,6 +119,92 @@ final class HlsMergeHelper {
         return new Result(target, false);
     }
 
+    private void addNetworkOptions(List<String> args) {
+        if (!requestContext.userAgent.isEmpty()) { args.add("-user_agent"); args.add(requestContext.userAgent); }
+        String headers = buildHeaders();
+        if (!headers.isEmpty()) { args.add("-headers"); args.add(headers); }
+    }
+
+    private static final class SplitInputs {
+        final URL video, audio;
+        SplitInputs(URL video, URL audio) { this.video = video; this.audio = audio; }
+    }
+
+    private static final class VariantChoice {
+        final URL video;
+        final String audioGroup;
+        final long bandwidth;
+        VariantChoice(URL video, String audioGroup, long bandwidth) {
+            this.video = video;
+            this.audioGroup = audioGroup;
+            this.bandwidth = bandwidth;
+        }
+    }
+
+    private static final Pattern ATTR = Pattern.compile("([A-Z0-9-]+)=(\\\"[^\\\"]*\\\"|[^,]*)");
+
+    private SplitInputs resolveSplitInputs(URL master) throws IOException {
+        String text = fetchText(master);
+        Map<String, URL> audioGroups = new LinkedHashMap<>();
+        List<VariantChoice> variants = new ArrayList<>();
+
+        String[] lines = text.replace("\r\n", "\n").replace('\r', '\n').split("\n");
+        Map<String,String> pending = null;
+        for (String line : lines) {
+            String t = line.trim();
+            if (t.startsWith("#EXT-X-MEDIA:")) {
+                Map<String,String> a = parseAttributes(t.substring(t.indexOf(':') + 1));
+                if ("AUDIO".equalsIgnoreCase(a.get("TYPE"))) {
+                    String group = a.get("GROUP-ID");
+                    String uri = a.get("URI");
+                    if (group != null && uri != null && !uri.isEmpty()) {
+                        audioGroups.put(group, resolveUrl(master, uri));
+                    }
+                }
+            } else if (t.startsWith("#EXT-X-STREAM-INF:")) {
+                pending = parseAttributes(t.substring(t.indexOf(':') + 1));
+            } else if (!t.isEmpty() && !t.startsWith("#") && pending != null) {
+                URL video = resolveUrl(master, t);
+                long bw = parseLong(pending.get("BANDWIDTH"));
+                variants.add(new VariantChoice(video, pending.get("AUDIO"), bw));
+                pending = null;
+            }
+        }
+
+        if (variants.isEmpty()) throw new IOException("Fant ingen videovariant i HLS-masteren.");
+        VariantChoice chosen = variants.get(0);
+        for (VariantChoice v : variants) {
+            if (v.bandwidth > chosen.bandwidth) chosen = v;
+        }
+        if (chosen.audioGroup == null || chosen.audioGroup.isEmpty()) {
+            throw new IOException("HLS-masteren oppgir ikke hvilket separat lydspor som hører til videoen.");
+        }
+        URL audio = audioGroups.get(chosen.audioGroup);
+        if (audio == null) {
+            throw new IOException("Fant ikke lyd-playlisten for HLS-gruppen " + chosen.audioGroup + ".");
+        }
+        return new SplitInputs(chosen.video, audio);
+    }
+
+    private static Map<String,String> parseAttributes(String text) {
+        Map<String,String> out = new LinkedHashMap<>();
+        Matcher m = ATTR.matcher(text);
+        while (m.find()) {
+            String value = m.group(2).trim();
+            if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
+                value = value.substring(1, value.length() - 1);
+            }
+            out.put(m.group(1), value);
+        }
+        return out;
+    }
+
+    private static long parseLong(String value) {
+        if (value == null) return 0L;
+        try { return Long.parseLong(value.trim()); }
+        catch (Exception e) { return 0L; }
+    }
+
     private String buildHeaders() {
         StringBuilder h = new StringBuilder();
         if (!requestContext.referer.isEmpty()) h.append("Referer: ").append(requestContext.referer).append("\r\n");
