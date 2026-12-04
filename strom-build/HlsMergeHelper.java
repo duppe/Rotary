@@ -7,6 +7,16 @@ import com.arthenica.ffmpegkit.FFmpegKitConfig;
 import com.arthenica.ffmpegkit.FFmpegSession;
 import com.arthenica.ffmpegkit.ReturnCode;
 import java.io.IOException;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -60,8 +70,21 @@ final class HlsMergeHelper {
         if (maxDurationMillis > 0 && maxDurationMillis < 350L * 60L * 1000L) {
             args.add("-t"); args.add(String.format(java.util.Locale.ROOT, "%.3f", maxDurationMillis / 1000.0));
         }
-        String inputUrl = normalizeUrl(masterUrl);
-        args.add("-i"); args.add(inputUrl);
+        File playlistDir = new File(context.getCacheDir(), "hlsmerge-" + System.nanoTime());
+        if (!playlistDir.mkdirs() && !playlistDir.isDirectory()) {
+            safeDelete(target);
+            throw new IOException("Kunne ikke opprette midlertidig HLS-mappe.");
+        }
+        File localMaster;
+        try {
+            localMaster = materializePlaylist(new URL(normalizeUrl(masterUrl)), playlistDir, new HashMap<>(), 0);
+        } catch (IOException e) {
+            deleteTree(playlistDir);
+            safeDelete(target);
+            throw e;
+        }
+        args.add("-protocol_whitelist"); args.add("file,http,https,tcp,tls,crypto,data");
+        args.add("-i"); args.add(localMaster.toURI().toString());
         args.add("-map"); args.add("0:v:0?");
         args.add("-map"); args.add("0:a:0?");
         args.add("-c"); args.add("copy");
@@ -91,6 +114,7 @@ final class HlsMergeHelper {
             throw new IOException("Kunne ikke starte HLS-sammenslåingen: " + safe(e.getMessage()), e);
         } finally {
             sessionId = -1;
+            deleteTree(playlistDir);
         }
 
         FFmpegSession session = completed.get();
@@ -114,6 +138,126 @@ final class HlsMergeHelper {
         if (!requestContext.cookie.isEmpty()) h.append("Cookie: ").append(requestContext.cookie).append("\r\n");
         if (!requestContext.origin.isEmpty()) h.append("Origin: ").append(requestContext.origin).append("\r\n");
         return h.toString();
+    }
+
+    private static final Pattern URI_ATTR = Pattern.compile("URI=\\\"([^\\\"]+)\\\"");
+
+    private File materializePlaylist(URL remote, File dir, Map<String, File> cache, int depth) throws IOException {
+        if (depth > 12) throw new IOException("HLS-playlisten har for mange nivåer.");
+        String key = remote.toExternalForm();
+        File existing = cache.get(key);
+        if (existing != null) return existing;
+
+        String text = fetchText(remote);
+        File local = new File(dir, "playlist-" + cache.size() + ".m3u8");
+        cache.put(key, local);
+
+        StringBuilder out = new StringBuilder(text.length() + 1024);
+        String[] lines = text.replace("\\r\\n", "\\n").replace('\r', '\n').split("\\n", -1);
+        for (String line : lines) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("#")) {
+                Matcher m = URI_ATTR.matcher(line);
+                StringBuffer sb = new StringBuffer();
+                while (m.find()) {
+                    String raw = m.group(1);
+                    URL absolute = resolveUrl(remote, raw);
+                    String replacement = absolute.toExternalForm();
+                    if (looksLikePlaylist(absolute)) {
+                        File child = materializePlaylist(absolute, dir, cache, depth + 1);
+                        replacement = child.toURI().toString();
+                    }
+                    m.appendReplacement(sb, Matcher.quoteReplacement("URI=\\\"" + replacement + "\\\""));
+                }
+                m.appendTail(sb);
+                out.append(sb);
+            } else if (!trimmed.isEmpty()) {
+                URL absolute = resolveUrl(remote, trimmed);
+                if (looksLikePlaylist(absolute)) {
+                    File child = materializePlaylist(absolute, dir, cache, depth + 1);
+                    out.append(child.toURI().toString());
+                } else {
+                    out.append(absolute.toExternalForm());
+                }
+            } else {
+                out.append(line);
+            }
+            out.append('\n');
+        }
+
+        try (FileOutputStream fos = new FileOutputStream(local)) {
+            fos.write(out.toString().getBytes(StandardCharsets.UTF_8));
+        }
+        return local;
+    }
+
+    private String fetchText(URL url) throws IOException {
+        URL current = url;
+        for (int redirects = 0; redirects < 8; redirects++) {
+            HttpURLConnection c = (HttpURLConnection) current.openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(20000);
+            c.setRequestProperty("User-Agent", requestContext.userAgent.isEmpty() ? "StreamSaver/1.0 (Android)" : requestContext.userAgent);
+            c.setRequestProperty("Accept", "application/vnd.apple.mpegurl,application/x-mpegURL,text/plain,*/*");
+            if (!requestContext.referer.isEmpty()) c.setRequestProperty("Referer", requestContext.referer);
+            if (!requestContext.cookie.isEmpty()) c.setRequestProperty("Cookie", requestContext.cookie);
+            if (!requestContext.origin.isEmpty()) c.setRequestProperty("Origin", requestContext.origin);
+            int code = c.getResponseCode();
+            if (code >= 300 && code < 400) {
+                String location = c.getHeaderField("Location");
+                c.disconnect();
+                if (location == null || location.trim().isEmpty()) throw new IOException("HLS-videresending mangler adresse.");
+                current = resolveUrl(current, location);
+                continue;
+            }
+            if (code < 200 || code >= 300) {
+                c.disconnect();
+                throw new IOException("HLS-serveren svarte HTTP " + code + ".");
+            }
+            try (InputStream in = c.getInputStream()) {
+                byte[] bytes = readAll(in, 8 * 1024 * 1024);
+                return new String(bytes, StandardCharsets.UTF_8);
+            } finally {
+                c.disconnect();
+            }
+        }
+        throw new IOException("For mange videresendinger i HLS-playlisten.");
+    }
+
+    private static byte[] readAll(InputStream in, int max) throws IOException {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[16384];
+        int total = 0, n;
+        while ((n = in.read(buf)) >= 0) {
+            total += n;
+            if (total > max) throw new IOException("HLS-playlisten er uventet stor.");
+            out.write(buf, 0, n);
+        }
+        return out.toByteArray();
+    }
+
+    private static URL resolveUrl(URL base, String raw) throws IOException {
+        if (raw == null) throw new IOException("Tom HLS-adresse.");
+        String value = raw.trim();
+        if (value.startsWith("https://") || value.startsWith("http://")) return new URL(value);
+        if (value.startsWith("//")) return new URL(base.getProtocol() + ":" + value);
+        if (value.matches("^[A-Za-z0-9.-]+\\.[A-Za-z]{2,}(/.*)?$")) return new URL(base.getProtocol() + "://" + value);
+        return new URL(base, value);
+    }
+
+    private static boolean looksLikePlaylist(URL url) {
+        String p = url.getPath();
+        return p != null && p.toLowerCase(java.util.Locale.ROOT).endsWith(".m3u8");
+    }
+
+    private static void deleteTree(File f) {
+        if (f == null || !f.exists()) return;
+        if (f.isDirectory()) {
+            File[] children = f.listFiles();
+            if (children != null) for (File c : children) deleteTree(c);
+        }
+        try { f.delete(); } catch (Exception ignored) {}
     }
 
     private static String normalizeUrl(String url) throws IOException {
