@@ -20,6 +20,14 @@ import org.junit.runner.RunWith;
 public class VgStreamDownloaderInstrumentedTest {
     private static final String PAGE = "https://www.vg.no/video/420241/siste-nytt-store-om-budsjettkaoset";
 
+    @Test public void browserCapturedVgRequestFallsBackToPageResolver() {
+        StreamDownloader.RequestContext ctx = new StreamDownloader.RequestContext(
+                "Mozilla/5.0", PAGE, "", "https://www.vg.no");
+        String chosen = DownloadService.vgResolverPage(
+                "https://example.invalid/player/video/beacon", ctx);
+        assertEquals(PAGE, chosen);
+    }
+
     @Test public void exactVgPageResolvesAndDownloadsWithRealAppDownloader() throws Exception {
         VgResolver.Resolved resolved = VgResolver.resolve(PAGE, true);
         android.util.Log.i("VGAPPTEST", "RESOLVED=" + resolved.url);
