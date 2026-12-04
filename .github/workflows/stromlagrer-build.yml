@@ -42,8 +42,9 @@ jobs:
           python3 strom-build/patch_v113.py work/project
           python3 strom-build/patch_v114.py work/project
           python3 strom-build/patch_v115.py work/project
+          python3 strom-build/patch_v116.py work/project
           grep -R "Slett historikk" -n work/project/app/src/main/java
-          grep -R "By Duppe · v1.0.13" -n work/project/app/src/main/java
+          grep -R "By Duppe · v1.0.14" -n work/project/app/src/main/java
           grep -R "Åpne nettside og velg strøm" -n work/project/app/src/main/java
           grep -R "HlsMergeHelper" -n work/project/app/src/main/java
 
@@ -69,13 +70,16 @@ jobs:
       - name: Test exact SB reel before release
         run: node strom-build/test_sb_reel.js
 
+      - name: Test exact VG video before release
+        run: node strom-build/test_vg_video.js
+
       - name: Rename APK
         shell: bash
-        run: cp work/project/app/build/outputs/apk/debug/app-debug.apk work/StromLagrer-1.0.13.apk
+        run: cp work/project/app/build/outputs/apk/debug/app-debug.apk work/StromLagrer-1.0.14.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: StromLagrer-1.0.13-apk
-          path: work/StromLagrer-1.0.13.apk
+          name: StromLagrer-1.0.14-apk
+          path: work/StromLagrer-1.0.14.apk
           if-no-files-found: error
