@@ -1,4 +1,4 @@
-name: Package StromLagrer Android Studio v1.0.13
+name: Package StromLagrer Android Studio v1.0.14
 on:
   push:
     branches:
@@ -32,7 +32,8 @@ jobs:
           python3 strom-build/patch_v113.py work/project
           python3 strom-build/patch_v114.py work/project
           python3 strom-build/patch_v115.py work/project
-          grep -R "By Duppe · v1.0.13" -n work/project/app/src/main/java
+          python3 strom-build/patch_v116.py work/project
+          grep -R "By Duppe · v1.0.14" -n work/project/app/src/main/java
           grep -R "ffmpeg-kit-https:8.1.7" -n work/project/app/build.gradle
 
       - name: Remove generated/build-only files if present
@@ -45,11 +46,11 @@ jobs:
         shell: bash
         run: |
           cd work/project
-          zip -r ../StromLagrer-AndroidStudio-v1.0.13.zip . -x "*/.DS_Store" "*/Thumbs.db"
+          zip -r ../StromLagrer-AndroidStudio-v1.0.14.zip . -x "*/.DS_Store" "*/Thumbs.db"
 
       - name: Upload Android Studio source
         uses: actions/upload-artifact@v4
         with:
-          name: StromLagrer-AndroidStudio-v1.0.13
-          path: work/StromLagrer-AndroidStudio-v1.0.13.zip
+          name: StromLagrer-AndroidStudio-v1.0.14
+          path: work/StromLagrer-AndroidStudio-v1.0.14.zip
           if-no-files-found: error
