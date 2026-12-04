@@ -36,9 +36,7 @@ old='''            String mediaUrl = inputUrl;
             } else if (SbResolver.supports(inputUrl)) {'''
 new='''            String mediaUrl = inputUrl;
             String videoTitle = "";
-            String vgPage = VgResolver.supports(inputUrl) ? inputUrl
-                    : (requestContext != null && VgResolver.supports(requestContext.referer)
-                    ? requestContext.referer : null);
+            String vgPage = vgResolverPage(inputUrl, requestContext);
             if (vgPage != null) {
                 updateText("Finner VG-video …", "Henter den offentlige HLS-adressen fra VG.");
                 VgResolver.Resolved resolved = VgResolver.resolve(vgPage, best);
@@ -48,6 +46,21 @@ new='''            String mediaUrl = inputUrl;
 if old not in s:
     raise SystemExit("DownloadService target not found")
 s=s.replace(old,new)
+p.write_text(s)
+
+# Add testable VG page selection helper.
+p=root/'app/src/main/java/no/haavald/streamsaver/DownloadService.java'
+s=p.read_text()
+marker='''    private void execute(String inputUrl, String tree, String requestedName, boolean best, long duration, StreamDownloader.RequestContext requestContext) {'''
+helper='''    static String vgResolverPage(String inputUrl, StreamDownloader.RequestContext requestContext) {
+        if (VgResolver.supports(inputUrl)) return inputUrl;
+        if (requestContext != null && VgResolver.supports(requestContext.referer)) return requestContext.referer;
+        return null;
+    }
+
+'''
+if helper not in s:
+    s=s.replace(marker,helper+marker)
 p.write_text(s)
 
 # Version
@@ -60,4 +73,5 @@ s=p.read_text().replace("StrømLagrer 1.0.13","StrømLagrer 1.0.14").replace("By
 p.write_text(s)
 
 assert "By Duppe · v1.0.14" in p.read_text()
-assert "String vgPage = VgResolver.supports(inputUrl)" in (root/'app/src/main/java/no/haavald/streamsaver/DownloadService.java').read_text()
+assert "String vgPage = vgResolverPage(inputUrl, requestContext)" in (root/'app/src/main/java/no/haavald/streamsaver/DownloadService.java').read_text()
+assert "static String vgResolverPage" in (root/'app/src/main/java/no/haavald/streamsaver/DownloadService.java').read_text()
