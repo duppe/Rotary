@@ -11,7 +11,7 @@ jobs:
       - name: Checkout exact tested source commit
         uses: actions/checkout@v4
         with:
-          ref: acfee6bd0f2263d2017879ce421c1a727bd885f9
+          ref: 4ec6342944fd0748824c2da6c0ae1855ebc8db5d
 
       - name: Reconstruct exact Android Studio project
         shell: bash
