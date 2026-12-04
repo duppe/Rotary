@@ -72,8 +72,6 @@ async function main() {
   try { await page.locator('video').first().click({position:{x:100,y:100}, timeout:3000}); } catch {}
   await page.waitForTimeout(15000);
 
-  const cookies = await context.cookies();
-  const cookieHeader = cookies.map(c=>c.name+'='+c.value).join('; ');
   const ua = await page.evaluate(() => navigator.userAgent);
   const referer = target;
 
@@ -134,6 +132,11 @@ async function main() {
     if (!txt.includes('#EXTM3U')) throw new Error(kind+' playlist is not HLS');
   }
 
+  // Mirror the Android app: only cookies applicable to the selected media URLs.
+  const mediaCookies = await context.cookies(chosen.video, audio);
+  let cookieHeader = mediaCookies.map(c=>c.name+'='+c.value).join('; ');
+  if (cookieHeader.length > 4096) cookieHeader = '';
+  console.log('MEDIA_COOKIE_BYTES', Buffer.byteLength(cookieHeader));
   const hdr = ['Referer: '+referer, cookieHeader ? 'Cookie: '+cookieHeader : ''].filter(Boolean).join('\r\n')+'\r\n';
   const out = '/tmp/sb-reel-test.mkv';
   const args = ['-hide_banner','-loglevel','warning',
