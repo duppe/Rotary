@@ -13,7 +13,8 @@ jobs:
         run: |
           npm init -y
           npm install playwright@1.57.0
-          npx playwright install --with-deps chromium
+          which google-chrome || which google-chrome-stable || which chromium || true
+          google-chrome --version || google-chrome-stable --version || chromium --version || true
       - name: Install ffmpeg
         run: |
           sudo apt-get update
