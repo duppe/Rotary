@@ -3,12 +3,13 @@ package no.haavald.streamsaver;
 import android.content.Context;
 import android.net.Uri;
 import com.arthenica.ffmpegkit.FFmpegKit;
-import com.arthenica.ffmpegkit.FFmpegKitConfig;
 import com.arthenica.ffmpegkit.FFmpegSession;
 import com.arthenica.ffmpegkit.ReturnCode;
 import java.io.IOException;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileInputStream;
+import java.io.OutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -56,10 +57,10 @@ final class HlsMergeHelper {
     Result merge(String masterUrl, String baseName, long maxDurationMillis) throws IOException {
         callback.status("Henter lyd + bilde …", "Denne HLS-strømmen har separate spor. Slår dem sammen uten å kode videoen på nytt.");
         StreamDownloader.Target target = storage.create(baseName + ".mkv", "video/x-matroska");
-        String output = FFmpegKitConfig.getSafParameterForWrite(context, Uri.parse(target.id()));
-        if (output == null || output.isEmpty()) {
+        File localOutput = new File(context.getCacheDir(), "hls-merge-" + System.nanoTime() + ".mkv");
+        if (localOutput.exists() && !localOutput.delete()) {
             safeDelete(target);
-            throw new IOException("Kunne ikke åpne valgt lagringsmappe for sammenslått HLS.");
+            throw new IOException("Kunne ikke klargjøre midlertidig videofil.");
         }
 
         List<String> args = new ArrayList<>();
@@ -78,7 +79,7 @@ final class HlsMergeHelper {
         args.add("-c"); args.add("copy");
         args.add("-max_muxing_queue_size"); args.add("4096");
         args.add("-f"); args.add("matroska");
-        args.add(output);
+        args.add(localOutput.getAbsolutePath());
 
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<FFmpegSession> completed = new AtomicReference<>();
@@ -110,13 +111,32 @@ final class HlsMergeHelper {
             throw new IOException("HLS-sammenslåingen avsluttet uten resultat.");
         }
         ReturnCode rc = session.getReturnCode();
-        if (cancelRequested || ReturnCode.isCancel(rc)) return new Result(target, true);
-        if (!ReturnCode.isSuccess(rc)) {
+        boolean stopped = cancelRequested || ReturnCode.isCancel(rc);
+        if (!ReturnCode.isSuccess(rc) && !stopped) {
             String logs = safe(session.getAllLogsAsString());
+            localOutput.delete();
             safeDelete(target);
-            throw new IOException("Kunne ikke slå sammen HLS-lyd og bilde." + summarize(logs));
+            throw new IOException("Kunne ikke slå sammen HLS-lyd og bilde. Video=" + split.video
+                    + " Lyd=" + split.audio + ". " + summarize(logs));
         }
-        return new Result(target, false);
+
+        if (!localOutput.isFile() || localOutput.length() <= 0) {
+            localOutput.delete();
+            safeDelete(target);
+            throw new IOException(stopped
+                    ? "Opptaket ble stoppet før noen videodata var lagret."
+                    : "FFmpeg fullførte uten å lage en videofil.");
+        }
+
+        try {
+            copyToTarget(localOutput, target);
+        } catch (IOException e) {
+            localOutput.delete();
+            safeDelete(target);
+            throw new IOException("Video og lyd ble slått sammen, men filen kunne ikke kopieres til valgt mappe.", e);
+        }
+        localOutput.delete();
+        return new Result(target, stopped);
     }
 
     private void addNetworkOptions(List<String> args) {
@@ -203,6 +223,17 @@ final class HlsMergeHelper {
         if (value == null) return 0L;
         try { return Long.parseLong(value.trim()); }
         catch (Exception e) { return 0L; }
+    }
+
+    private static void copyToTarget(File source, StreamDownloader.Target target) throws IOException {
+        try (FileInputStream in = new FileInputStream(source); OutputStream out = target.open()) {
+            byte[] buffer = new byte[256 * 1024];
+            int n;
+            while ((n = in.read(buffer)) >= 0) {
+                if (n > 0) out.write(buffer, 0, n);
+            }
+            out.flush();
+        }
     }
 
     private String buildHeaders() {
