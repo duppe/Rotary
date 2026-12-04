@@ -71,6 +71,22 @@ async function main() {
   }
   if(!chosen) throw new Error('No usable media URL found');
   console.log('CHOSEN',chosen.url,'HLS',chosen.isHls);
+  if (chosen.isHls) {
+    try {
+      const mr = await context.request.get(chosen.url,{headers:{referer:target}});
+      const mt = await mr.text();
+      console.log('MASTER_TEXT', mt.replace(/\n/g,' | '));
+      const base = new URL(chosen.url);
+      for (const line of mt.replace(/\r/g,'').split('\n')) {
+        const t=line.trim();
+        if (!t || t.startsWith('#') || !t.includes('.m3u8')) continue;
+        const vu=new URL(t,base).href;
+        const vr=await context.request.get(vu,{headers:{referer:target}});
+        const vb=await vr.body();
+        console.log('VARIANT_PROBE',vr.status(),vr.headers()['content-type']||'',vu,'LEN',vb.length,'HEAD',vb.toString('utf8').slice(0,50).replace(/\n/g,' '));
+      }
+    } catch(e) { console.log('VARIANT_PROBE_ERR',String(e)); }
+  }
   try {
     const appCtx = await require('playwright').request.newContext({
       userAgent:'StreamSaver/1.0 (Android)',
