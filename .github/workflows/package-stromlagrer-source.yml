@@ -1,0 +1,55 @@
+name: Package StromLagrer Android Studio v1.0.13
+on:
+  push:
+    branches:
+      - chatgpt-stromlagrer-build
+
+jobs:
+  package-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact tested source commit
+        uses: actions/checkout@v4
+        with:
+          ref: acfee6bd0f2263d2017879ce421c1a727bd885f9
+
+      - name: Reconstruct exact Android Studio project
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p work/project
+          cat strom-build/chunk00a.txt strom-build/chunk00b.txt strom-build/chunk00c.txt strom-build/chunk00d.txt strom-build/chunk00e.txt strom-build/chunk01.txt strom-build/chunk02.txt strom-build/chunk03.txt | base64 -d > work/src.tgz
+          tar -xzf work/src.tgz -C work/project
+          cp strom-build/BrowserActivity.java work/project/app/src/main/java/no/haavald/streamsaver/BrowserActivity.java
+          python3 strom-build/patch_v105.py work/project
+          python3 strom-build/patch_v106.py work/project
+          python3 strom-build/patch_v107.py work/project
+          python3 strom-build/patch_v108.py work/project
+          python3 strom-build/patch_v109.py work/project
+          python3 strom-build/patch_v110.py work/project
+          python3 strom-build/patch_v111.py work/project
+          python3 strom-build/patch_v112.py work/project
+          python3 strom-build/patch_v113.py work/project
+          python3 strom-build/patch_v114.py work/project
+          python3 strom-build/patch_v115.py work/project
+          grep -R "By Duppe · v1.0.13" -n work/project/app/src/main/java
+          grep -R "ffmpeg-kit-https:8.1.7" -n work/project/app/build.gradle
+
+      - name: Remove generated/build-only files if present
+        shell: bash
+        run: |
+          rm -rf work/project/.gradle work/project/app/build work/project/build
+          find work/project -name local.properties -delete
+
+      - name: Zip Android Studio project
+        shell: bash
+        run: |
+          cd work/project
+          zip -r ../StromLagrer-AndroidStudio-v1.0.13.zip . -x "*/.DS_Store" "*/Thumbs.db"
+
+      - name: Upload Android Studio source
+        uses: actions/upload-artifact@v4
+        with:
+          name: StromLagrer-AndroidStudio-v1.0.13
+          path: work/StromLagrer-AndroidStudio-v1.0.13.zip
+          if-no-files-found: error
