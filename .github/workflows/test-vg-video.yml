@@ -1,0 +1,19 @@
+name: Test exact VG video integration
+on:
+  push:
+    branches: [chatgpt-stromlagrer-build]
+jobs:
+  vgtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          npm init -y
+          npm install playwright@1.57.0
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          which google-chrome || which google-chrome-stable || which chromium
+      - name: Test exact VG video
+        run: node strom-build/test_vg_video.js
