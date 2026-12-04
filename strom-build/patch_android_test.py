@@ -9,3 +9,10 @@ if 'testInstrumentationRunner' not in s:
 if "androidx.test.ext:junit" not in s:
     s += "\n\ndependencies {\n    androidTestImplementation 'androidx.test.ext:junit:1.2.1'\n    androidTestImplementation 'androidx.test:runner:1.6.2'\n}\n"
 p.write_text(s)
+
+# instrumentation dependencies require AndroidX
+props=root/'gradle.properties'
+ps=props.read_text() if props.exists() else ''
+if 'android.useAndroidX=true' not in ps:
+    ps += '\nandroid.useAndroidX=true\nandroid.enableJetifier=true\n'
+props.write_text(ps)
