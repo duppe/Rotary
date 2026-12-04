@@ -83,7 +83,15 @@ async function main() {
         const vu=new URL(t,base).href;
         const vr=await context.request.get(vu,{headers:{referer:target}});
         const vb=await vr.body();
-        console.log('VARIANT_PROBE',vr.status(),vr.headers()['content-type']||'',vu,'LEN',vb.length,'HEAD',vb.toString('utf8').slice(0,50).replace(/\n/g,' '));
+        const vtxt=vb.toString('utf8');
+        console.log('VARIANT_PROBE',vr.status(),vr.headers()['content-type']||'',vu,'LEN',vb.length,'HEAD',vtxt.slice(0,50).replace(/\n/g,' '));
+        const segLine=vtxt.replace(/\r/g,'').split('\n').map(x=>x.trim()).find(x=>x && !x.startsWith('#'));
+        if(segLine){
+          const su=new URL(segLine,vu).href;
+          const sr=await context.request.get(su,{headers:{referer:target}});
+          const sb=await sr.body();
+          console.log('SEGMENT_PROBE',sr.status(),sr.headers()['content-type']||'',su,'LEN',sb.length);
+        }
       }
     } catch(e) { console.log('VARIANT_PROBE_ERR',String(e)); }
   }
