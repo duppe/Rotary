@@ -32,9 +32,11 @@ jobs:
           tar -xzf work/src.tgz -C work/project
           cp strom-build/BrowserActivity.java work/project/app/src/main/java/no/haavald/streamsaver/BrowserActivity.java
           python3 strom-build/patch_v105.py work/project
+          python3 strom-build/patch_v106.py work/project
           grep -R "Slett historikk" -n work/project/app/src/main/java
-          grep -R "By Duppe · v1.0.5" -n work/project/app/src/main/java
+          grep -R "By Duppe · v1.0.6" -n work/project/app/src/main/java
           grep -R "Åpne nettside og velg strøm" -n work/project/app/src/main/java
+          grep -R "HlsMergeHelper" -n work/project/app/src/main/java
 
       - name: Ensure Android SDK 36
         shell: bash
@@ -47,11 +49,11 @@ jobs:
 
       - name: Rename APK
         shell: bash
-        run: cp work/project/app/build/outputs/apk/debug/app-debug.apk work/StromLagrer-1.0.5.apk
+        run: cp work/project/app/build/outputs/apk/debug/app-debug.apk work/StromLagrer-1.0.6.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: StromLagrer-1.0.5-apk
-          path: work/StromLagrer-1.0.5.apk
+          name: StromLagrer-1.0.6-apk
+          path: work/StromLagrer-1.0.6.apk
           if-no-files-found: error
