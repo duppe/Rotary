@@ -35,8 +35,9 @@ jobs:
           python3 strom-build/patch_v106.py work/project
           python3 strom-build/patch_v107.py work/project
           python3 strom-build/patch_v108.py work/project
+          python3 strom-build/patch_v109.py work/project
           grep -R "Slett historikk" -n work/project/app/src/main/java
-          grep -R "By Duppe · v1.0.8" -n work/project/app/src/main/java
+          grep -R "By Duppe · v1.0.9" -n work/project/app/src/main/java
           grep -R "Åpne nettside og velg strøm" -n work/project/app/src/main/java
           grep -R "HlsMergeHelper" -n work/project/app/src/main/java
 
@@ -51,11 +52,11 @@ jobs:
 
       - name: Rename APK
         shell: bash
-        run: cp work/project/app/build/outputs/apk/debug/app-debug.apk work/StromLagrer-1.0.8.apk
+        run: cp work/project/app/build/outputs/apk/debug/app-debug.apk work/StromLagrer-1.0.9.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: StromLagrer-1.0.8-apk
-          path: work/StromLagrer-1.0.8.apk
+          name: StromLagrer-1.0.9-apk
+          path: work/StromLagrer-1.0.9.apk
           if-no-files-found: error
