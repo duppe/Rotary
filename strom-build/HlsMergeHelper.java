@@ -14,6 +14,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -64,29 +65,16 @@ final class HlsMergeHelper {
         List<String> args = new ArrayList<>();
         args.add("-hide_banner");
         args.add("-loglevel"); args.add("warning");
-        if (!requestContext.userAgent.isEmpty()) { args.add("-user_agent"); args.add(requestContext.userAgent); }
-        String headers = buildHeaders();
-        if (!headers.isEmpty()) { args.add("-headers"); args.add(headers); }
         if (maxDurationMillis > 0 && maxDurationMillis < 350L * 60L * 1000L) {
             args.add("-t"); args.add(String.format(java.util.Locale.ROOT, "%.3f", maxDurationMillis / 1000.0));
         }
-        File playlistDir = new File(context.getCacheDir(), "hlsmerge-" + System.nanoTime());
-        if (!playlistDir.mkdirs() && !playlistDir.isDirectory()) {
-            safeDelete(target);
-            throw new IOException("Kunne ikke opprette midlertidig HLS-mappe.");
-        }
-        File localMaster;
-        try {
-            localMaster = materializePlaylist(new URL(normalizeUrl(masterUrl)), playlistDir, new HashMap<>(), 0);
-        } catch (IOException e) {
-            deleteTree(playlistDir);
-            safeDelete(target);
-            throw e;
-        }
-        args.add("-protocol_whitelist"); args.add("file,http,https,tcp,tls,crypto,data");
-        args.add("-i"); args.add(localMaster.toURI().toString());
-        args.add("-map"); args.add("0:v:0?");
-        args.add("-map"); args.add("0:a:0?");
+        SplitInputs split = resolveSplitInputs(new URL(normalizeUrl(masterUrl)));
+        addNetworkOptions(args);
+        args.add("-i"); args.add(split.video.toExternalForm());
+        addNetworkOptions(args);
+        args.add("-i"); args.add(split.audio.toExternalForm());
+        args.add("-map"); args.add("0:v:0");
+        args.add("-map"); args.add("1:a:0");
         args.add("-c"); args.add("copy");
         args.add("-max_muxing_queue_size"); args.add("4096");
         args.add("-f"); args.add("matroska");
@@ -114,7 +102,6 @@ final class HlsMergeHelper {
             throw new IOException("Kunne ikke starte HLS-sammenslåingen: " + safe(e.getMessage()), e);
         } finally {
             sessionId = -1;
-            deleteTree(playlistDir);
         }
 
         FFmpegSession session = completed.get();
