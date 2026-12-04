@@ -52,6 +52,7 @@ jobs:
 
       - name: Install browser test tools
         run: |
+          echo "SB release gate enabled"
           npm init -y
           npm install playwright@1.57.0
           which google-chrome || which google-chrome-stable || which chromium || true
