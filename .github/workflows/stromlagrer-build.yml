@@ -50,6 +50,17 @@ jobs:
         working-directory: work/project
         run: gradle --no-daemon :app:assembleDebug
 
+      - name: Install browser test tools
+        run: |
+          npm init -y
+          npm install playwright@1.57.0
+          npx playwright install --with-deps chromium
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Test exact SB reel before release
+        run: node strom-build/test_sb_reel.js
+
       - name: Rename APK
         shell: bash
         run: cp work/project/app/build/outputs/apk/debug/app-debug.apk work/StromLagrer-1.0.9.apk
