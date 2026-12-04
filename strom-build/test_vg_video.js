@@ -26,6 +26,13 @@ async function main() {
     }
   });
 
+  try {
+    const api = await context.request.get('https://svp.vg.no/svp/api/v1/vgtv/assets/420241?appName=vgtv-frontend&deviceType=desktop');
+    const j = await api.json();
+    console.log('ASSET_STATUS', api.status());
+    console.log('ASSET_STREAMURLS', JSON.stringify(j.streamUrls || null));
+  } catch (e) { console.log('ASSET_ERR', String(e)); }
+
   console.log('NAV', target);
   const resp=await page.goto(target,{waitUntil:'domcontentloaded',timeout:60000});
   console.log('PAGE_STATUS', resp&&resp.status());
